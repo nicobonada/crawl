@@ -117,6 +117,11 @@ nix develop        # toolchain, then:
 cd crawl-ref/source && make -j$(nproc) TILES=y
 ```
 
+`nix run` / `nix build` compile through ccache when the host bind-mounts
+`/var/cache/ccache` into the sandbox (NixOS: `programs.ccache.enable`
+and `nix.settings.extra-sandbox-paths`). The build still works if that
+directory is missing. Tile PNG crushing is not cached.
+
 Saves go in `~/.crawl`, same as a typical Unix install.
 
 On a personal fork, keep the flake on the `nix-flake` bookmark and leave

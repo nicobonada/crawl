@@ -24,11 +24,34 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
           src = pkgs.lib.cleanSource ./.;
+          # Persist C++ objects across trunk revs when the host bind-mounts
+          # /var/cache/ccache into the sandbox (NixOS programs.ccache plus
+          # extra-sandbox-paths). Missing or unwritable dir: compile anyway.
+          ccacheStdenv = pkgs.ccacheStdenv.override {
+            extraConfig = ''
+              export CCACHE_COMPRESS=1
+              export CCACHE_SLOPPINESS=random_seed,time_macros
+              export CCACHE_NOHASHDIR=1
+              if [ -n "$NIX_BUILD_TOP" ]; then
+                export CCACHE_BASEDIR="$NIX_BUILD_TOP"
+              fi
+              if [ -d /var/cache/ccache ] && [ -w /var/cache/ccache ]; then
+                export CCACHE_DIR=/var/cache/ccache
+                export CCACHE_UMASK=007
+              elif [ -n "$HOME" ] && [ "$HOME" != /homeless-shelter ]; then
+                export CCACHE_DIR="$HOME/.cache/ccache"
+                mkdir -p "$CCACHE_DIR"
+              else
+                export CCACHE_DISABLE=1
+              fi
+            '';
+          };
           mkCrawl =
             args:
             pkgs.callPackage ./nix/package.nix (
               {
                 inherit src version;
+                stdenv = ccacheStdenv;
               }
               // args
             );

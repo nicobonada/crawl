@@ -80,8 +80,9 @@ stdenv.mkDerivation (finalAttrs: {
 
   makeFlags = [
     "prefix=${placeholder "out"}"
-    "FORCE_CC=${stdenv.cc.targetPrefix}cc"
-    "FORCE_CXX=${stdenv.cc.targetPrefix}c++"
+    # Absolute stdenv cc so make hits the ccache wrapper, not a PATH gcc.
+    "FORCE_CC=${stdenv.cc}/bin/${stdenv.cc.targetPrefix}cc"
+    "FORCE_CXX=${stdenv.cc}/bin/${stdenv.cc.targetPrefix}c++"
     "HOSTCXX=${buildPackages.stdenv.cc.targetPrefix}c++"
     "FORCE_PKGCONFIG=y"
     "SAVEDIR=~/.crawl"
