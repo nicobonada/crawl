@@ -13,7 +13,7 @@
       # Bump `base` when the latest `git describe --abbrev=0` tag moves.
       version =
         let
-          base = "0.35-a0";
+          base = "0.36-a0";
           rev = self.shortRev or (removeSuffix "-dirty" (self.dirtyShortRev or ""));
         in
         if rev == "" then base else "${base}-0-g${rev}";
