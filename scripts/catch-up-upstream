@@ -29,6 +29,21 @@ function die
     exit 1
 end
 
+# Push $name to $remote unless it already matches, so the log line is true.
+function push_if_changed
+    set -l name $argv[1]
+    set -l remote $argv[2]
+    set -l remote_tip (jj log -r "$name@$remote" --no-graph -n 1 -T 'commit_id' 2>/dev/null)
+    set -l local_tip (jj log -r $name --no-graph -n 1 -T 'commit_id')
+    if test "$remote_tip" = "$local_tip"
+        echo "catch-up-upstream: $name already at $remote"
+        return 0
+    end
+    jj git push --bookmark $name --remote $remote
+    or return 1
+    echo "catch-up-upstream: pushed $name to $remote"
+end
+
 argparse h/help push -- $argv
 or exit 2
 
@@ -131,11 +146,9 @@ if set -q _flag_push
         or die "$fork_trunk has commits not in `$trunk`; not overwriting fork $trunk"
     end
 
-    jj git push --bookmark $trunk --remote $fork_remote
+    push_if_changed $trunk $fork_remote
     or die "push of `$trunk` to $fork_remote failed"
-    echo "catch-up-upstream: pushed $trunk to $fork_remote"
 
-    jj git push --bookmark $topic --remote $fork_remote
+    push_if_changed $topic $fork_remote
     or die "push of `$topic` to $fork_remote failed"
-    echo "catch-up-upstream: pushed $topic to $fork_remote"
 end
