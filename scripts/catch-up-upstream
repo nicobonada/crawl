@@ -1,9 +1,9 @@
 #!/usr/bin/env fish
 # Rebase the personal-fork flake onto crawl/crawl trunk.
 #
-# Keeps local `master` as a fast-forward of `master@upstream` and leaves
-# the flake on `nix-flake`. Does not move fork `master`. Drop this script
-# when the flake is in crawl/crawl.
+# Keeps local `master` as a fast-forward of `master@upstream`, and with
+# --push mirrors it to the fork. The flake stays on `nix-flake`. Drop
+# this script when the flake is in crawl/crawl.
 #
 # Usage:
 #   ./scripts/catch-up-upstream
@@ -21,7 +21,7 @@ function usage
     echo "Rebase nix-flake onto upstream/master (crawl/crawl)."
     echo
     echo "  ./scripts/catch-up-upstream        local fetch + ff + rebase"
-    echo "  ./scripts/catch-up-upstream --push also push nix-flake to origin"
+    echo "  ./scripts/catch-up-upstream --push also push master + nix-flake to origin"
 end
 
 function die
@@ -114,6 +114,27 @@ if test -n "$tag" -a -n "$base" -a "$tag" != "$base"
 end
 
 if set -q _flag_push
+    # Fetch the fork first so jj's push lease sees its real position, then
+    # only move fork `master` if it has no commits of its own.
+    echo "catch-up-upstream: fetching $fork_remote $trunk"
+    jj --quiet git fetch --remote $fork_remote -b $trunk -t '0.*'
+    or die "fetch of $fork_remote failed"
+
+    # Tracking fails when the fork has no `master` yet; the push creates it.
+    jj bookmark track $trunk@$fork_remote >/dev/null 2>&1
+
+    set -l fork_trunk $trunk@$fork_remote
+    set -l fork_tip (jj log -r "$fork_trunk" --no-graph -n 1 -T 'commit_id' 2>/dev/null)
+    if test -n "$fork_tip"
+        set -l fork_only (jj log -r "$fork_trunk ~ $trunk" --no-graph -n 1 -T 'commit_id')
+        test -z "$fork_only"
+        or die "$fork_trunk has commits not in `$trunk`; not overwriting fork $trunk"
+    end
+
+    jj git push --bookmark $trunk --remote $fork_remote
+    or die "push of `$trunk` to $fork_remote failed"
+    echo "catch-up-upstream: pushed $trunk to $fork_remote"
+
     jj git push --bookmark $topic --remote $fork_remote
     or die "push of `$topic` to $fork_remote failed"
     echo "catch-up-upstream: pushed $topic to $fork_remote"
